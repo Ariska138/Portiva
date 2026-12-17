@@ -96,12 +96,50 @@ async function home() {
   }
   if (!archives.length) $("archives").textContent = "No backups yet.";
 }
+on($("first"), "submit", async () => {
+  await api("projects", { name: $("first").elements.name.value });
+  await home();
+});
+on($("skip"), "click", home);
 on($("auth"), "submit", async () => {
-  await api(
-    setup ? "setup" : "login",
-    Object.fromEntries(new FormData($("auth"))),
-  );
+  if (setup && !$("setup").hidden) {
+    await api("setup-code", { code: $("auth").elements.code.value });
+    $("setup").hidden = true;
+    $("passwordLabel").hidden = $("repeat").hidden = false;
+    $("auth").elements.password.disabled = false;
+    $("confirmPassword").required = true;
+    $("stage").textContent = "STEP 2 OF 3";
+    $("title").textContent = "Create admin";
+    $("hint").textContent = "Use a unique password to manage this instance.";
+    $("submit").textContent = "Create admin";
+    return;
+  }
+  if (setup && $("auth").elements.password.value !== $("confirmPassword").value)
+    throw Error("Passwords do not match");
+  try {
+    await api(
+      setup ? "setup" : "login",
+      Object.fromEntries(new FormData($("auth"))),
+    );
+  } catch (e) {
+    if (setup) {
+      $("setup").hidden = false;
+      $("stage").textContent = "STEP 1 OF 3";
+      $("title").textContent = "Verify setup code";
+      $("hint").textContent = "Enter the code from your terminal.";
+      $("passwordLabel").hidden = $("repeat").hidden = true;
+      $("auth").elements.password.disabled = true;
+      $("confirmPassword").required = false;
+      $("submit").textContent = "Continue";
+    }
+    throw e;
+  }
   $("auth").reset();
+  if (setup) {
+    history.replaceState(null, "", "/console");
+    show("first");
+    return;
+  }
   await home();
 });
 on($("logout"), "click", async () => {
@@ -264,10 +302,19 @@ tabs.forEach((n, i) => on(n, "click", () => tab(i)));
 try {
   const session = await api("session");
   setup = session.setup;
+  history.replaceState(null, "", setup ? "/setup" : "/console");
+  if (setup) {
+    $("stage").textContent = "STEP 1 OF 3";
+    $("hint").hidden = false;
+    $("hint").textContent =
+      "Paste the setup code from your terminal. Save a private copy of .env for backup recovery.";
+    $("passwordLabel").hidden = true;
+    $("auth").elements.password.disabled = true;
+  }
   if (session.logged) await home();
   else {
     show("auth");
-    $("title").textContent = setup ? "Create admin" : "Sign in";
+    $("title").textContent = setup ? "Welcome to Portiva" : "Sign in";
     $("setup").hidden = !setup;
     $("auth").elements.code.required = setup;
     $("auth").elements.password.autocomplete = setup

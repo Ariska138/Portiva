@@ -20,14 +20,15 @@
     </header>
     <main>
       <form id="auth" hidden>
-        <small>INSTANCE ACCESS</small>
+        <small id="stage">INSTANCE ACCESS</small>
         <h1 id="title"></h1>
+        <p id="hint" hidden></p>
         <label id="setup"
           >Setup code<input
             name="code"
             type="password"
             autocomplete="off" /></label
-        ><label
+        ><label id="passwordLabel"
           >Admin password<input
             name="password"
             required
@@ -35,7 +36,29 @@
             minlength="12"
             maxlength="256"
             placeholder="At least 12 characters" /></label
-        ><button class="primary" id="submit">Continue</button>
+        ><label id="repeat" hidden
+          >Confirm password<input
+            type="password"
+            autocomplete="new-password"
+            id="confirmPassword"
+        /></label>
+        <button class="primary" id="submit">Continue</button>
+      </form>
+      <form id="first" hidden>
+        <small>STEP 3 OF 3</small>
+        <h1>First project</h1>
+        <p>
+          Your admin account is ready. Create a PostgreSQL database and private
+          file storage for your first app.
+        </p>
+        <label
+          >Project name<input
+            name="name"
+            required
+            pattern="[a-z][a-z0-9_]{0,30}"
+            placeholder="my_app" /></label
+        ><button class="primary">Create project</button>
+        <button type="button" id="skip">Skip for now</button>
       </form>
       <div id="home" hidden>
         <small id="health"></small>

@@ -51,6 +51,7 @@ setInterval(() => {
 const assets = {
   "/": "home.html",
   "/console": "index.html",
+  "/setup": "index.html",
   "/home.css": "home.css",
   "/app.js": "app.js",
   "/style.css": "style.css",
@@ -93,9 +94,18 @@ async function handle(req, res) {
     check(false, "Cross-site request", 403);
   if (!external && method !== "GET")
     check(req.headers["x-portiva"] === "1", "Missing request header", 403);
-  if (post && ["/api/setup", "/api/login"].includes(path)) {
+  if (post && ["/api/setup", "/api/login", "/api/setup-code"].includes(path)) {
     check(++attempts <= 20, "Try again in a minute", 429);
     const { password, code } = await body(req);
+    if (path === "/api/setup-code") {
+      check(
+        !(await db.query("SELECT id FROM portiva_owner")).rowCount,
+        "Already configured",
+        409,
+      );
+      check(equal(code, env.SETUP_CODE), "Incorrect setup code", 403);
+      return {};
+    }
     check(
       typeof password === "string" &&
         password.length >= 12 &&

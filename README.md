@@ -6,15 +6,23 @@ Self-hosted PostgreSQL and private file storage for a single owner or trusted te
 
 ## Install
 
-From a checkout of the v2 branch with Node 22+, Docker and Compose v2 available, run
+Clone the v2 branch or extract its ZIP. Open the project directory in a macOS or Linux terminal and run
 
 ```sh
-node setup.js
-docker compose up -d --build
-docker compose ps
+./start.sh
 ```
 
-Save the displayed setup code and store a private copy of the generated .env outside the server. Visit http://127.0.0.1:3000/console and create the administrator with the setup code and a unique password of 12–256 characters. Registration closes after setup. On a VPS, forward the console over SSH with `ssh -L 3000:127.0.0.1:3000 user@server`.
+If the archive lost executable permissions, use `sh start.sh`. You need curl and either Docker with Compose v2 or Node.js 22+, npm and PostgreSQL 16 command-line tools on PATH. The first run downloads dependencies. Start Docker first if installed.
+
+The launcher creates .env once, starts the services and checks readiness. It opens http://127.0.0.1:3000/setup on a desktop. Paste the code from the terminal, create a unique admin password and optionally create your first project. Save a private backup of .env outside the server. The code is only shown while setup is pending. Subsequent launches open /console. The product overview remains at /.
+
+The launcher prefers Docker. To choose an initial runtime explicitly use `PORTIVA_MODE=native ./start.sh` or `PORTIVA_MODE=docker ./start.sh`. The choice is kept in data/runtime. Keep this directory and .env across upgrades.
+
+- Docker runs in the background. Stop with `docker compose stop`. Use the same Compose project name and directory to retain volume mappings.
+- Native mode creates a separate cluster in data/postgres on 127.0.0.1:55432 and stores backups in data/backups. Run as a regular user. Leave the terminal running and press Ctrl+C to stop both processes. Use a fresh directory for native setup. For admin recovery stop the app, start that cluster separately and use the native environment described below with `node --env-file=.env server.js reset-owner`.
+- Over SSH the launcher prints the URL. Forward the console with `ssh -L 3000:127.0.0.1:3000 user@server` and open the printed URL locally. Set PORTIVA_OPEN=0 to suppress browser launch.
+
+The following volume and container commands apply to Docker installations.
 
 Compose binds the console and database to loopback only. Change the host ports in compose.yaml if already in use. The database password in .env initializes a **new** volume. Editing the file alone does not change an existing PostgreSQL password.
 
