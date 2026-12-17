@@ -1,0 +1,47 @@
+# PG Portal (cloud.finlup.id)
+
+> Portal untuk membuat dan mengelola database PostgreSQL (satu database dan satu role login per project), dengan connection string siap pakai. Bahasa antarmuka: Indonesia.
+
+Dokumen ini untuk agent AI. Manusia juga bisa membacanya. Tidak ada rahasia di sini: token, password, dan connection string tidak pernah ditampilkan di dokumen ini.
+
+## Spesifikasi API (untuk agent)
+
+- OpenAPI 3.1, jalur token API project: https://cloud.finlup.id/openapi/token-api.json
+- Panduan manusia (membuat token, scope, contoh curl, batasan): dokumen `docs/api-token.md` di repositori.
+
+## Cara mengakses data project dengan token
+
+1. Token dibuat oleh pemilik project atau developer, dari halaman project di portal. Token ditampilkan sekali. Format: `pgp_pj_...`.
+2. Kirim token sebagai header `Authorization: Bearer <token>`.
+3. Scope:
+   - `read`: hanya membaca (SELECT).
+   - `read_write`: membaca dan mengubah data (INSERT, UPDATE, DELETE), tanpa DDL.
+   - `migrate`: menjalankan migrasi. Tidak bisa membaca data.
+4. Endpoint:
+   - `GET https://cloud.finlup.id/v1/projects/{slug}/tables`: daftar tabel.
+   - `GET https://cloud.finlup.id/v1/projects/{slug}/tables/{table}/rows?limit=&offset=&kolom=nilai`: baca baris (scope read atau read_write).
+   - `POST https://{project}.db.finlup.id/query` dengan body `{"sql": "...", "params": [...]}`: satu statement SQL, parameter `$1`, `$2`, dst. (scope read atau read_write).
+   - `POST https://{project}.db.finlup.id/migrate` dengan body `{"version": "..."}`: migrasi terdaftar di server (scope migrate).
+   - `POST https://{project}.db.finlup.id/migrate/stage` dengan body `{"name": "...", "sql": "...", "down": "..."}`: migrasi SQL (scope migrate).
+   - Di subdomain, nama project memakai `-` sebagai pengganti `_` (`it_learning` menjadi `it-learning`).
+5. Batasan:
+   - Token dengan daftar `tables` hanya boleh menyentuh tabel di daftar itu, di `/v1` maupun `/query`.
+   - `UPDATE` dan `DELETE` di `/query` wajib memakai `WHERE` yang merujuk kolom (`WHERE 1=1` ditolak).
+   - Satu statement per request. Hasil maksimal 1000 baris, timeout 5 detik.
+   - 120 permintaan per menit per token. 30 token salah per IP dalam 15 menit. Maksimal 5 token aktif per project.
+   - Project yang tidak aktif (dijeda atau over kuota) menolak semua request token.
+
+## Akses lewat MCP (untuk pemilik project dan developer)
+
+- Endpoint: https://cloud.finlup.id/mcp (transport Streamable HTTP).
+- Autentikasi: OAuth 2.1 (login di browser, tanpa menyalin token) atau token MCP dari halaman Akun.
+- Tool untuk semua akun: `list_projects`, `search_schema`, `describe_table`, `sample_rows`.
+- Tool SQL (`run_read_query`, `run_write_query`) hanya untuk developer.
+- Contoh konfigurasi klien: `npx mcp-remote https://cloud.finlup.id/mcp`.
+
+## Aturan untuk agent
+
+- Baca spesifikasi OpenAPI dulu, lalu panggil endpoint sesuai scope token.
+- Jangan meminta, mencetak, atau menyimpan token di tempat yang tidak diminta pengguna.
+- Untuk operasi tulis atau migrasi, konfirmasi dulu dengan pengguna.
+- Jangan mencoba memakai token di luar project yang diberikan.
