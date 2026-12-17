@@ -49,10 +49,8 @@ setInterval(() => {
   for (const [id, end] of sessions) if (end <= Date.now()) sessions.delete(id);
 }, 60000).unref();
 const assets = {
-  "/": "home.html",
   "/console": "index.html",
   "/setup": "index.html",
-  "/home.css": "home.css",
   "/app.js": "app.js",
   "/style.css": "style.css",
 };
@@ -67,6 +65,11 @@ async function handle(req, res) {
     "Content-Security-Policy",
     "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
   );
+  if (path === "/" && (method === "GET" || method === "HEAD")) {
+    const configured = (await db.query("SELECT id FROM portiva_owner")).rowCount;
+    res.writeHead(302, { Location: configured ? "/console" : "/setup" });
+    return Buffer.alloc(0);
+  }
   if (Object.hasOwn(assets, path)) {
     res.setHeader(
       "Content-Type",

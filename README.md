@@ -14,7 +14,7 @@ Clone the v2 branch or extract its ZIP. Open the project directory in a macOS or
 
 If the archive lost executable permissions, use `sh start.sh`. You need curl and either Docker with Compose v2 or Node.js 22+, npm and PostgreSQL 16 command-line tools on PATH. The first run downloads dependencies. Start Docker first if installed.
 
-The launcher creates .env once, starts the services and checks readiness. It opens http://127.0.0.1:3000/setup on a desktop. Paste the code from the terminal, create a unique admin password and optionally create your first project. Save a private backup of .env outside the server. The code is only shown while setup is pending. Subsequent launches open /console. The product overview remains at /.
+The launcher creates .env once, starts the services and checks readiness. It opens http://127.0.0.1:3000/setup on a desktop. Paste the code from the terminal, create a unique admin password and optionally create your first project. Save a private backup of .env outside the server. The code is only shown while setup is pending. Subsequent launches open /console. The root URL automatically redirects to /setup or /console. Marketing and documentation are maintained in the separate portiva-website repository.
 
 The launcher prefers Docker. To choose an initial runtime explicitly use `PORTIVA_MODE=native ./start.sh` or `PORTIVA_MODE=docker ./start.sh`. The choice is kept in data/runtime. Keep this directory and .env across upgrades.
 
