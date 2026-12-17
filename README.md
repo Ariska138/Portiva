@@ -2,7 +2,7 @@
 
 Self-hosted PostgreSQL and private file storage for a single owner or trusted team. Run one instance on your server and give each application its own database role and file token.
 
-**2.0.0-beta.1 candidate.** Start with a new dedicated PostgreSQL 16 cluster. V1 installations have a different schema and identity model. There is no in-place migration. Keep V1 running independently until you have validated your exports and application connections.
+**2.0.0-beta.1 prerelease.** Start with a new dedicated PostgreSQL 16 cluster. V1 installations have a different schema and identity model. There is no in-place migration. Keep V1 running independently until you have validated your exports and application connections.
 
 ## Install
 
@@ -110,3 +110,7 @@ For native development, use Node 22+, PostgreSQL 16 and matching pg_dump and pg_
 Run npm test for SDK checks. To include integration tests, run against a fresh disposable local server with TEST_ORIGIN, SETUP_CODE and the same PG environment exported. Set TEST_PASSWORD_AUTH=yes to verify password revocation under SCRAM. Tests create an owner with a known password, create projects and drop and restore a test database. Never use production credentials or volumes.
 
 See [scope and release checks](ROADMAP.md).
+
+## License
+
+Portiva Community Edition is licensed under the [Apache License, Version 2.0](LICENSE) (SPDX identifier `Apache-2.0`). Third-party dependencies retain their respective licenses.
