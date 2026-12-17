@@ -51,17 +51,24 @@ function show(id) {
   for (const n of document.querySelector("main").children)
     n.hidden = n.id !== id;
   $("logout").hidden = id === "auth";
+  document.title =
+    {
+      auth: setup ? "Setup" : "Sign in",
+      first: "First project",
+      home: "Projects",
+      workspace: project,
+    }[id] + " · Portiva";
 }
 async function home() {
   const data = await api("projects");
   show("home");
   $("keys").replaceChildren();
-  $("health").textContent =
-    "● ONLINE   /   " +
-    data.free +
-    " MiB free on backup volume   /   " +
-    Math.floor(data.uptime / 60) +
-    " min uptime";
+  $("total").textContent = data.projects.length;
+  $("health").replaceChildren(
+    el("span", "Online"),
+    el("span", (data.free / 1024).toFixed(1) + " GiB free for backups"),
+    el("span", "Uptime " + Math.floor(data.uptime / 60) + " min"),
+  );
   $("projects").replaceChildren();
   for (const { name, size } of data.projects) {
     const b = btn(name, async () => {
@@ -73,7 +80,12 @@ async function home() {
       show("workspace");
       await tab(0);
     });
-    b.append(el("span", "PostgreSQL   ·   " + size + "   ↗"));
+    b.replaceChildren(
+      $("dbIcon").content.cloneNode(true),
+      el("strong", name),
+      el("span", "PostgreSQL"),
+      el("span", size),
+    );
     $("projects").append(b);
   }
   if (!data.projects.length)
@@ -108,7 +120,8 @@ on($("auth"), "submit", async () => {
     $("passwordLabel").hidden = $("repeat").hidden = false;
     $("auth").elements.password.disabled = false;
     $("confirmPassword").required = true;
-    $("stage").textContent = "STEP 2 OF 3";
+    $("progress").value = 2;
+    $("stage").textContent = "Step 2 of 3";
     $("title").textContent = "Create admin";
     $("hint").textContent = "Use a unique password to manage this instance.";
     $("submit").textContent = "Create admin";
@@ -124,7 +137,9 @@ on($("auth"), "submit", async () => {
   } catch (e) {
     if (setup) {
       $("setup").hidden = false;
-      $("stage").textContent = "STEP 1 OF 3";
+      $("progress").hidden = false;
+      $("progress").value = 1;
+      $("stage").textContent = "Step 1 of 3";
       $("title").textContent = "Verify setup code";
       $("hint").textContent = "Enter the code from your terminal.";
       $("passwordLabel").hidden = $("repeat").hidden = true;
@@ -148,12 +163,16 @@ on($("logout"), "click", async () => {
 });
 on($("add"), "click", () => {
   $("create").hidden = !$("create").hidden;
+  $("add").classList.toggle("primary", $("create").hidden);
+  $("add").textContent = $("create").hidden ? "+ New project" : "Cancel";
   setTimeout(() => $("create").elements.name.focus());
 });
 on($("create"), "submit", async () => {
   await api("projects", { name: $("create").elements.name.value });
   $("create").reset();
   $("create").hidden = true;
+  $("add").textContent = "+ New project";
+  $("add").classList.add("primary");
   await home();
 });
 on($("back"), "click", home);
@@ -178,7 +197,7 @@ function render({ fields, rows, count, command }, editing) {
     command +
     " · " +
     (count ?? 0) +
-    " rows" +
+    (count === 1 ? " row" : " rows") +
     (editing ? " · Select a cell to edit" : "");
   const table = el("table", "");
   for (const [i, row] of [fields, ...rows].entries()) {
@@ -231,6 +250,8 @@ async function files() {
     );
     $("files").append(row);
   }
+  if (!$("files").childElementCount)
+    $("files").textContent = "No files uploaded yet.";
 }
 on($("upload"), "change", async () => {
   const f = $("upload").files[0];
@@ -294,7 +315,7 @@ async function tab(index) {
   $("keys").replaceChildren();
   document.querySelectorAll("section").forEach((n, i) => {
     n.hidden = i !== index;
-    tabs[i].classList.toggle("active", i === index);
+    tabs[i].setAttribute("aria-pressed", String(i === index));
   });
   await [tables, files, keys, historyList][index]();
 }
@@ -304,7 +325,9 @@ try {
   setup = session.setup;
   history.replaceState(null, "", setup ? "/setup" : "/console");
   if (setup) {
-    $("stage").textContent = "STEP 1 OF 3";
+    $("progress").hidden = false;
+    $("progress").value = 1;
+    $("stage").textContent = "Step 1 of 3";
     $("hint").hidden = false;
     $("hint").textContent =
       "Paste the setup code from your terminal. Save a private copy of .env for backup recovery.";
@@ -315,6 +338,7 @@ try {
   else {
     show("auth");
     $("title").textContent = setup ? "Welcome to Portiva" : "Sign in";
+    $("submit").textContent = setup ? "Continue" : "Sign in";
     $("setup").hidden = !setup;
     $("auth").elements.code.required = setup;
     $("auth").elements.password.autocomplete = setup
