@@ -59,6 +59,16 @@ function show(id) {
       workspace: project,
     }[id] + " · Portiva";
 }
+function backupTime(file) {
+  return Number(file.split("-").at(-1).slice(0, -3));
+}
+function backupLabel(file) {
+  return (
+    (file.includes("-auto-") ? "Automatic" : "Manual") +
+    " · " +
+    new Date(backupTime(file)).toLocaleString()
+  );
+}
 async function home() {
   const data = await api("projects");
   show("home");
@@ -91,12 +101,26 @@ async function home() {
   if (!data.projects.length)
     $("projects").textContent =
       "Create your first project to get a database and private file storage.";
-  archives = data.backups;
+  const { hour, keep, failed, running } = data.schedule;
+  const schedule =
+    hour === null
+      ? "Automatic backups are off."
+      : "Daily at " +
+        String(hour).padStart(2, "0") +
+        ":00 UTC · Last " +
+        keep +
+        " automatic backups per project";
+  $("schedule").textContent = $("projectSchedule").textContent =
+    schedule +
+    (running ? " · Running" : "") +
+    (failed.length ? " · Check backup logs for " + failed.join(", ") : "");
+  archives = data.backups.sort((a, b) => backupTime(b) - backupTime(a));
   $("archives").replaceChildren();
   for (const file of archives) {
     const row = el("div", "", "panel row");
     row.append(
-      el("code", file),
+      el("strong", file.split("-")[0]),
+      el("span", backupLabel(file)),
       btn("Restore", async () => {
         if (confirm("Restore " + file + "?")) {
           await api("restore", { file });
@@ -104,6 +128,10 @@ async function home() {
         }
       }),
     );
+    row.title = file;
+    if (data.projects.some((item) => item.name === file.split("-")[0])) {
+      row.lastChild.replaceWith(el("span", "Project exists"));
+    }
     $("archives").append(row);
   }
   if (!archives.length) $("archives").textContent = "No backups yet.";
@@ -119,6 +147,7 @@ on($("auth"), "submit", async () => {
     $("setup").hidden = true;
     $("passwordLabel").hidden = $("repeat").hidden = false;
     $("auth").elements.password.disabled = false;
+    setTimeout(() => $("auth").elements.password.focus());
     $("confirmPassword").required = true;
     $("progress").value = 2;
     $("stage").textContent = "Step 2 of 3";
@@ -153,6 +182,7 @@ on($("auth"), "submit", async () => {
   if (setup) {
     history.replaceState(null, "", "/console");
     show("first");
+    setTimeout(() => $("first").elements.name.focus());
     return;
   }
   await home();
@@ -301,7 +331,7 @@ function historyList() {
   $("history").replaceChildren(
     ...archives
       .filter((f) => f.startsWith(project + "-"))
-      .map((f) => el("p", f)),
+      .map((f) => el("p", backupLabel(f))),
   );
 }
 on($("backup"), "click", async () => {

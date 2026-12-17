@@ -1,3 +1,6 @@
+import { scheduler, settings } from "./scheduler.js";
+import { createServer as controlServer } from "node:net";
+import { chmod } from "node:fs/promises";
 import { createServer } from "node:http";
 import { readFile, statfs } from "node:fs/promises";
 import { scrypt, timingSafeEqual } from "node:crypto";
@@ -39,7 +42,18 @@ async function body(req, raw = false) {
     chunks.push(chunk);
   }
   const data = Buffer.concat(chunks);
-  return raw ? data : JSON.parse(data.toString() || "{}");
+  if (raw) return data;
+  let json;
+  try {
+    json = JSON.parse(data.toString() || "{}");
+  } catch {
+    check(false, "Invalid JSON");
+  }
+  check(
+    json && typeof json === "object" && !Array.isArray(json),
+    "Expected a JSON object",
+  );
+  return json;
 }
 const hash = async (password, salt) =>
   (await promisify(scrypt)(password, salt, 64)).toString("hex");
@@ -66,7 +80,8 @@ async function handle(req, res) {
     "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
   );
   if (path === "/" && (method === "GET" || method === "HEAD")) {
-    const configured = (await db.query("SELECT id FROM portiva_owner")).rowCount;
+    const configured = (await db.query("SELECT id FROM portiva_owner"))
+      .rowCount;
     res.writeHead(302, { Location: configured ? "/console" : "/setup" });
     return Buffer.alloc(0);
   }
@@ -151,6 +166,10 @@ async function handle(req, res) {
   if (!external) check(logged, "Sign in required", 401);
   if (post && path === "/api/logout") {
     sessions.delete(sid);
+    res.setHeader(
+      "Set-Cookie",
+      "pv=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0",
+    );
     return {};
   }
   if (path === "/api/projects") {
@@ -168,6 +187,7 @@ async function handle(req, res) {
       ).rows,
       free: Math.floor((disk.bavail * disk.bsize) / 1048576),
       backups: archives,
+      schedule: jobs.status,
       uptime: Math.floor(process.uptime()),
     };
   }
@@ -294,12 +314,25 @@ async function handle(req, res) {
     check(false, "Unknown action", 404);
   });
 }
+const jobs = scheduler({
+  ...settings(env),
+  dir: env.BACKUP_DIR || "data/backups",
+  projects: async () =>
+    (
+      await db.query("SELECT name FROM portiva_projects ORDER BY name")
+    ).rows.map((r) => r.name),
+  list: backups,
+  save: backup,
+});
 await init();
 if (process.argv[2] === "reset-owner") {
   await db.query("DELETE FROM portiva_owner");
   await db.end();
-} else
-  createServer(async (req, res) => {
+} else {
+  let busy = 0;
+  const server = createServer(async (req, res) => {
+    busy++;
+    res.once("close", () => busy--);
     res.setHeader("Content-Type", "application/json");
     try {
       const result = await handle(req, res);
@@ -315,6 +348,24 @@ if (process.argv[2] === "reset-owner") {
         }),
       );
     }
-  }).listen(Number(env.PORT || 3000), env.HOST || "127.0.0.1", () =>
-    console.log("Portiva ready"),
-  );
+  });
+  server.listen(Number(env.PORT || 3000), env.HOST || "127.0.0.1", async () => {
+    if (env.PORTIVA_NATIVE === "1") {
+      const socket = "data/control.sock";
+      const control = controlServer((connection) => {
+        connection.setTimeout(3000, () => connection.destroy());
+        connection.once("data", (data) => {
+          if (data.toString() === "stop" && !jobs.status.running && !busy) {
+            connection.end("stopping");
+            control.close();
+            server.close(() => process.exit(0));
+          } else connection.end("busy");
+        });
+      });
+      control.listen(socket, () => chmod(socket, 0o600));
+    }
+    console.log("Portiva ready");
+    await jobs.tick();
+    setInterval(() => jobs.tick(), 60000).unref();
+  });
+}

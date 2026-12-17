@@ -1,0 +1,44 @@
+name: Portiva Compose
+on:
+  push:
+    branches: [v2]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PORTIVA_MODE: docker
+      PORTIVA_OPEN: "0"
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPORT: "5432"
+      TEST_PASSWORD_AUTH: "yes"
+      TEST_ORIGIN: http://127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Start disposable instance and exercise API
+        run: |
+          node setup.js > /dev/null
+          echo BACKUP_UTC_HOUR=0 >> .env
+          set -a
+          source .env
+          set +a
+          echo "::add-mask::$SETUP_CODE"
+          echo "::add-mask::$PGPASSWORD"
+          ./start.sh
+          npm test
+          ./restart.sh
+          curl -fsS "$TEST_ORIGIN/api/session" | grep '"setup":false'
+          timeout 100 bash -c 'until docker compose exec -T app sh -c "ls data/backups/*-auto-*.pv.meta" 2>/dev/null; do sleep 3; done'
+          ./stop.sh
+      - if: failure()
+        run: docker compose logs --tail 50 app

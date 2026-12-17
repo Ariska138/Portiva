@@ -2,7 +2,7 @@
 
 Self-hosted PostgreSQL and private file storage for a single owner or trusted team. Run one instance on your server and give each application its own database role and file token.
 
-**Development build.** Start with a new dedicated PostgreSQL 16 cluster. V1 installations have a different schema and identity model. There is no in-place migration. Keep V1 running independently until you have validated your exports and application connections.
+**2.0.0-beta.1 candidate.** Start with a new dedicated PostgreSQL 16 cluster. V1 installations have a different schema and identity model. There is no in-place migration. Keep V1 running independently until you have validated your exports and application connections.
 
 ## Install
 
@@ -55,9 +55,27 @@ export async function report() {
 
 The file API accepts an Authorization header with Bearer and the project token. GET /v1/projects/my_app/files lists names and byte sizes. Add ?name=report.json for GET, PUT (raw bytes) or DELETE. The SDK also provides get(name) and remove(name). Never ship credentials to browser code.
 
+## Managing an instance
+
+Run `./stop.sh` or `./restart.sh` from another terminal in this directory. Native mode uses a private local socket and refuses shutdown during active requests or scheduled jobs. For older installations stop the old launcher manually before upgrading. Wait for backups to finish before stopping Docker or pressing Ctrl+C.
+
+For Git clones on v2, `./update.sh` fetches origin/v2, requires a clean fast-forward and asks you to confirm that you have backed up the instance before stopping it. This tracks development commits. Review the target before confirming. If startup fails, retain the original secrets and volumes and review the previous revision recorded by the script.
+
+For ZIP installs, stop the server, back up the entire installation, then extract the new archive separately. Replace just the application files in the existing directory, preserving .env, data, the directory name and Docker volumes. Run `sh start.sh`.
+
 ## Backup and recovery
 
-Use **Backups → Create backup** for each project. Portiva runs pg_dump and encrypts the archive and credential metadata with AES-256-GCM. Both files are required. Keep the original filenames and copy them off the server after every backup. Backups are manual and retained until the operator removes them. Monitor disk usage on both volumes.
+By default, each project receives a daily automatic backup at 02:00 UTC. The scheduler checks every minute and catches up after startup for the current UTC day if the scheduled hour has passed. Only the newest seven automatic pairs per project are retained after successful creation. Manual archives are independent. Monitor free space and copy archives off the host. Set these in .env and restart to customize the schedule.
+
+```ini
+BACKUP_UTC_HOUR=2
+BACKUP_KEEP=7
+```
+
+Use 0–23 UTC or `off` to disable automatic backups. Retention accepts 1–365 pairs. Refresh Projects to check status. A failed project is retried during subsequent checks. Only complete archive and metadata pairs appear in the console.
+
+
+Use **Backups → Create backup** for each project. Portiva runs pg_dump and encrypts the archive and credential metadata with AES-256-GCM. Both files are required. Keep the original filenames and copy them off the server after every backup. Manual backups stay until the operator removes them. Monitor disk usage on both volumes.
 
 ```sh
 mkdir -p ./data/export

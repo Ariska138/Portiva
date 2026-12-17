@@ -15,6 +15,10 @@ export const secret = () => randomBytes(32).toString("hex");
 export function check(ok, message = "Invalid request", status = 400) {
   if (!ok) throw Object.assign(new Error(message), { status });
 }
+check(
+  /^[a-f0-9]{64}$/i.test(process.env.PORTIVA_KEY || ""),
+  "Invalid PORTIVA_KEY",
+);
 const key = Buffer.from(process.env.PORTIVA_KEY || "", "hex");
 check(key.length === 32, "Set PORTIVA_KEY to 32 random bytes in hex");
 export const db = new pg.Pool({ database: "postgres", max: 8 });
@@ -167,16 +171,24 @@ export async function rotate(name, kind) {
   }
 }
 const dir = process.env.BACKUP_DIR || "data/backups";
+const archiveName = /^[a-z][a-z0-9_]{0,30}-(?:auto-)?\d{13}\.pv$/;
 export async function backups() {
   await mkdir(dir, { recursive: true, mode: 0o700 });
-  return (await readdir(dir))
-    .filter((f) => f.endsWith(".pv"))
+  const files = new Set(await readdir(dir));
+  return [...files]
+    .filter((f) => archiveName.test(f) && files.has(f + ".meta"))
     .sort()
     .reverse();
 }
 function run(tool, args, name, credentials) {
   const child = spawn(tool, [...args, "-U", "pv_" + name, "-d", "pv_" + name], {
-    env: { ...process.env, PGPASSWORD: credentials.password },
+    env: {
+      PATH: process.env.PATH,
+      PGHOST: process.env.PGHOST,
+      PGPORT: process.env.PGPORT,
+      PGSSLMODE: process.env.PGSSLMODE,
+      PGPASSWORD: credentials.password,
+    },
     stdio: ["ignore", "pipe", "inherit"],
   });
   const done = new Promise((resolve, reject) => {
@@ -187,10 +199,20 @@ function run(tool, args, name, credentials) {
   });
   return { child, done };
 }
-export async function backup(name) {
+const active = new Set();
+export async function backup(name, automatic = false) {
+  check(!active.has(name), "Backup already running", 409);
+  active.add(name);
+  try {
+    return await writeBackup(name, automatic);
+  } finally {
+    active.delete(name);
+  }
+}
+async function writeBackup(name, automatic) {
   const credentials = await project(name);
   await backups();
-  const file = name + "-" + Date.now() + ".pv",
+  const file = name + (automatic ? "-auto-" : "-") + Date.now() + ".pv",
     path = dir + "/" + file,
     temp = path + ".tmp";
   const iv = randomBytes(12),
@@ -221,7 +243,7 @@ export async function backup(name) {
         },
         file,
       ),
-      { mode: 0o600 },
+      { mode: 0o600, flag: "wx" },
     );
     await rename(temp, path);
     return file;
@@ -230,9 +252,7 @@ export async function backup(name) {
   }
 }
 export async function restore(file) {
-  check(
-    typeof file === "string" && /^[a-z][a-z0-9_]{0,30}-\d+\.pv$/.test(file),
-  );
+  check(typeof file === "string" && archiveName.test(file));
   const name = file.split("-")[0],
     path = dir + "/" + file;
   const { credentials, iv, tag } = open(

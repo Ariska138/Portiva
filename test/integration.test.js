@@ -35,6 +35,12 @@ test(
     }
     const credentials = { password: "abcdefghijklmnop", code: env.SETUP_CODE };
     await request("/api/projects", undefined, 401);
+    await request("/api/login", "{", 400);
+    const denied = await fetch(env.TEST_ORIGIN + "/api/setup", {
+      method: "POST",
+      body: "{}",
+    });
+    assert.equal(denied.status, 403);
     if ((await request("/api/session")).setup)
       await request("/api/setup", credentials);
     await request("/api/setup", credentials, 409);
@@ -99,5 +105,11 @@ test(
     );
     await request("/api/logout", {});
     await request("/api/projects", undefined, 401);
+    await request("/api/login", "{", 400);
+    const denied = await fetch(env.TEST_ORIGIN + "/api/setup", {
+      method: "POST",
+      body: "{}",
+    });
+    assert.equal(denied.status, 403);
   },
 );

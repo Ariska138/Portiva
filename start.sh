@@ -63,7 +63,8 @@ else
   }
   trap cleanup EXIT
   trap 'exit 0' INT TERM HUP
-  node --env-file=.env server.js &
+  node -e 'require("node:fs").rmSync("data/control.sock",{force:true})'
+  PORTIVA_NATIVE=1 node --env-file=.env server.js &
   pid=$!
 fi
 attempt=0
@@ -89,6 +90,7 @@ fi
 if [ "$mode" = native ]; then
   echo "Press Ctrl+C to stop Portiva."
   wait "$pid"
+  pid=
 else
   echo "Stop with docker compose stop."
 fi
