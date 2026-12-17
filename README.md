@@ -14,7 +14,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Save the displayed setup code and store a private copy of the generated .env outside the server. Visit http://127.0.0.1:3000 and create the administrator with the setup code and a unique password of 12–256 characters. Registration closes after setup. On a VPS, forward the console over SSH with `ssh -L 3000:127.0.0.1:3000 user@server`.
+Save the displayed setup code and store a private copy of the generated .env outside the server. Visit http://127.0.0.1:3000/console and create the administrator with the setup code and a unique password of 12–256 characters. Registration closes after setup. On a VPS, forward the console over SSH with `ssh -L 3000:127.0.0.1:3000 user@server`.
 
 Compose binds the console and database to loopback only. Change the host ports in compose.yaml if already in use. The database password in .env initializes a **new** volume. Editing the file alone does not change an existing PostgreSQL password.
 

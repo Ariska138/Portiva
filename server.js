@@ -49,7 +49,9 @@ setInterval(() => {
   for (const [id, end] of sessions) if (end <= Date.now()) sessions.delete(id);
 }, 60000).unref();
 const assets = {
-  "/": "index.html",
+  "/": "home.html",
+  "/console": "index.html",
+  "/home.css": "home.css",
   "/app.js": "app.js",
   "/style.css": "style.css",
 };
@@ -67,7 +69,7 @@ async function handle(req, res) {
   if (Object.hasOwn(assets, path)) {
     res.setHeader(
       "Content-Type",
-      path === "/"
+      assets[path].endsWith(".html")
         ? "text/html; charset=utf-8"
         : path.endsWith("js")
           ? "text/javascript"
