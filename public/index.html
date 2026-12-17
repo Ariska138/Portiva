@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Portiva • Console</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <b
+        ><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <path
+            fill="#67e8cc"
+            d="M3 29V4L18 1a11 11 0 0 1 0 22h-4v-7h4a4 4 0 0 0 0-8l-8 2v17z"
+          /></svg
+        >Portiva</b
+      ><span>Self-hosted</span><button id="logout" hidden>Sign out</button>
+    </header>
+    <main>
+      <form id="auth" hidden>
+        <small>INSTANCE ACCESS</small>
+        <h1 id="title"></h1>
+        <label id="setup"
+          >Setup code<input
+            name="code"
+            type="password"
+            autocomplete="off" /></label
+        ><label
+          >Admin password<input
+            name="password"
+            required
+            type="password"
+            minlength="12"
+            maxlength="256"
+            placeholder="At least 12 characters" /></label
+        ><button class="primary" id="submit">Continue</button>
+      </form>
+      <div id="home" hidden>
+        <small id="health"></small>
+        <div class="row">
+          <h1>Projects</h1>
+          <button id="add" class="primary">+ New project</button>
+        </div>
+        <form id="create" hidden>
+          <label
+            >Project name<input
+              required
+              name="name"
+              pattern="[a-z][a-z0-9_]{0,30}"
+              placeholder="my_app" /></label
+          ><button class="primary">Create project</button>
+        </form>
+        <div id="projects"></div>
+        <h2>Local backups</h2>
+        <p>
+          Restore creates a project under its original name. Existing projects
+          cannot be overwritten.
+        </p>
+        <div id="archives"></div>
+      </div>
+      <div id="workspace" hidden>
+        <button id="back">← All projects</button>
+        <h1 id="name"></h1>
+        <nav>
+          <button>Database</button><button>Files</button><button>Connect</button
+          ><button>Backups</button>
+        </nav>
+        <section>
+          <div id="tables"></div>
+          <form id="editor">
+            <label
+              >SQL editor<textarea name="sql" required spellcheck="false">
+SELECT current_database(), current_user;</textarea>
+            </label>
+            <div class="row">
+              <span>One statement · First 200 rows shown</span
+              ><button class="primary">Run SQL ↗</button>
+            </div>
+          </form>
+          <p id="count"></p>
+          <div id="results"></div>
+        </section>
+        <section hidden>
+          <h2>Private files</h2>
+          <p>
+            Up to 10 MiB per file. Uploading the same name replaces its
+            contents.
+          </p>
+          <input type="file" id="upload" aria-label="Upload file" />
+          <div id="files"></div>
+        </section>
+        <section hidden>
+          <h2>Server credentials</h2>
+          <p>Keep these secrets on your application server.</p>
+          <div id="keys"></div>
+        </section>
+        <section hidden>
+          <h2>Encrypted backup</h2>
+          <p>
+            Save the database, files and project credentials to the server. Keep
+            a separate copy of your instance key.
+          </p>
+          <button id="backup" class="primary">Create backup</button>
+          <div id="history"></div>
+        </section>
+      </div>
+    </main>
+    <output hidden role="status"></output>
+  </body>
+</html>

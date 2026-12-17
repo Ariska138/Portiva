@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${PGPASSWORD:?Run node setup.js}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${PGPASSWORD:?Run node setup.js}
+      PORTIVA_DEDICATED_CLUSTER: "yes"
+      SETUP_CODE: ${SETUP_CODE:?Run node setup.js}
+      PORTIVA_KEY: ${PORTIVA_KEY:?Run node setup.js}
+      HOST: 0.0.0.0
+      SECURE_COOKIE: ${SECURE_COOKIE:-false}
+      PUBLIC_DB_HOST: ${PUBLIC_DB_HOST:-localhost:5432}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - backups:/app/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+volumes:
+  postgres:
+  backups:

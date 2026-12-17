@@ -1,0 +1,6 @@
+*
+!package*.json
+!core.js
+!server.js
+!public
+!public/**

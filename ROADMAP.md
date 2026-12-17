@@ -1,25 +1,13 @@
-# Portiva implementation plan
+# Portiva v2 release checks
 
-## 1. Local ownership
+The development branch covers local owner setup, PostgreSQL provisioning, SQL and table editing, private files, token rotation, local encrypted backup and recovery. Basic status includes database size, app uptime, free backup space and a database health check.
 
-Bootstrap the first administrator once, then close registration. Use local sessions and document recovery. Keep project authorization and scoped API tokens independent of the dashboard login.
+The scope excludes hosted signup, billing, subscriptions, payment gateways, commercial quotas, third-party identity services, MCP, realtime and SSH tunnel automation. The v1.0.0 tag retains the previous implementation.
 
-Check that a fresh instance works without Clerk or external identity services. Reject a second bootstrap, expired sessions and anonymous admin requests.
+Before a production release
 
-## 2. Remove commercial flows
-
-Remove payment callbacks, top-ups, balances, plans, expenses and finance from routes, UI, background jobs, configuration and fresh database setup. Remove billing-driven suspension. Keep operational safeguards such as query timeouts, upload limits and disk warnings.
-
-Check that no payment credentials are required and that background jobs never suspend a project for missing credit.
-
-## 3. Project isolation
-
-Keep PostgreSQL provisioning, SQL and table editing, private file storage and credential rotation. Document a server-side connection from a deployed app. Defer MCP, realtime, SSH tunnels and provider-specific automation.
-
-Create projects A and B. Verify A cannot query B or read its files. Rotate A's credentials and verify old credentials fail while B still works.
-
-## 4. Reproducible self-hosting
-
-Provide Docker Compose with persistent volumes, health checks and a documented upgrade path. Start with local backups. Make remote backup destinations optional.
-
-Restart with existing volumes, then restore onto an empty host. Compare rows, file checksums and access permissions. Document encryption key recovery and test failure with a missing key.
+- Build and start Compose on a clean Docker host. Restart both services and verify volume persistence.
+- Rehearse backup export and restore using the documented Compose commands and compare checksums.
+- Verify the deployment's TLS, private network, connection limits and storage capacity.
+- Review resource limits for large SQL results and simultaneous uploads. This build assumes trusted project owners.
+- Validate a migration separately for each V1 application that needs one. No automatic V1 conversion is supplied.
