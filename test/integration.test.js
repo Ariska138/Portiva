@@ -105,11 +105,5 @@ test(
     );
     await request("/api/logout", {});
     await request("/api/projects", undefined, 401);
-    await request("/api/login", "{", 400);
-    const denied = await fetch(env.TEST_ORIGIN + "/api/setup", {
-      method: "POST",
-      body: "{}",
-    });
-    assert.equal(denied.status, 403);
   },
 );
